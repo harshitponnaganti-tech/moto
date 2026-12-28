@@ -5,7 +5,8 @@ Android-first 3D superbike game built with **Godot 4**.
 ## Stage 1 — Foundation
 - Godot 4 project and main 3D scene.
 - Mobile-friendly GL Compatibility renderer baseline.
-- Procedural 3D garage environment with lighting and platform.
+- Procedural 3D garage environment with architectural ribs, ceiling light panels and platform.
+- More detailed original superbike blockout with layered fairings, tank, windscreen, brake discs, forks, mirrors and exhaust details.
 - Interactive main menu and bike selection.
 - Reusable placeholder bike assembly and bike data.
 - Touch/mouse drag camera orbit.
