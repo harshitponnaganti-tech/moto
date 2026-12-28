@@ -43,6 +43,10 @@ var results_panel: PanelContainer
 var player_progress := 0.0
 var steering_visual: Node3D
 var suspension_phase := 0.0
+# Independent touch IDs let throttle, brake and steering remain held together.
+var hold_button_controls: Dictionary = {}
+var active_touch_actions: Dictionary = {}
+var mouse_hold_action := ""
 
 func _ready() -> void:
 	_build_environment()
@@ -592,9 +596,47 @@ func _add_hold_button(parent: Control, caption: String, offset: Vector2, action:
 	b.anchor_bottom = 1.0
 	b.position = offset
 	b.add_theme_font_size_override("font_size", 16)
-	b.button_down.connect(func(): _set_control(action, true))
-	b.button_up.connect(func(): _set_control(action, false))
+	# These are visual surfaces only. Input is handled centrally in _input()
+	# so several fingers can hold different controls at the same time.
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(b)
+	hold_button_controls[action] = b
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			var touch_action := _get_hold_action_at(event.position)
+			if touch_action != "":
+				active_touch_actions[event.index] = touch_action
+		else:
+			active_touch_actions.erase(event.index)
+		_refresh_hold_controls()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			mouse_hold_action = _get_hold_action_at(event.position)
+		else:
+			mouse_hold_action = ""
+		_refresh_hold_controls()
+
+func _get_hold_action_at(point: Vector2) -> String:
+	for action in hold_button_controls.keys():
+		var control := hold_button_controls[action] as Control
+		if is_instance_valid(control) and control.get_global_rect().has_point(point):
+			return str(action)
+	return ""
+
+func _refresh_hold_controls() -> void:
+	var held_actions: Array = active_touch_actions.values()
+	left_held = held_actions.has("left") or mouse_hold_action == "left"
+	right_held = held_actions.has("right") or mouse_hold_action == "right"
+	brake_held = held_actions.has("brake") or mouse_hold_action == "brake"
+	throttle_held = held_actions.has("throttle") or mouse_hold_action == "throttle"
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		active_touch_actions.clear()
+		mouse_hold_action = ""
+		_refresh_hold_controls()
 
 func _set_control(action: String, pressed: bool) -> void:
 	match action:
