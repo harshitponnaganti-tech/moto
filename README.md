@@ -1,34 +1,47 @@
 # SUPERBIKE LEGENDS
 
-Android-first 3D superbike game built with **Godot 4**.
+Android-first 3D superbike racing project built with **Godot 4.4.1**.
 
-## Stage 1 — Foundation
-- Godot 4 project and main 3D scene.
-- Mobile-friendly GL Compatibility renderer baseline.
-- Procedural 3D garage environment with architectural ribs, ceiling light panels and platform.
-- More detailed original superbike blockout with layered fairings, tank, windscreen, brake discs, forks, mirrors and exhaust details.
-- Interactive main menu and bike selection.
-- Reusable placeholder bike assembly and bike data.
-- Touch/mouse drag camera orbit.
-- GitHub Actions headless validation.
+## Current playable foundation
 
-> This is the beginning of the game, not a finished racing game. Practice riding, vehicle physics, production bike models, tracks, progression and Android APK export are subsequent stages. Garage bikes are original placeholders, not licensed real-world models.
+- Interactive 3D garage with three original fictional superbike variants.
+- Procedural oval race circuit with trackside barriers, grandstands and lighting.
+- Mobile touch controls plus keyboard controls for desktop testing.
+- Chase and first-person camera modes.
+- Arcade-style acceleration, braking, steering lean and wheel rotation.
+- Three-lap race, sequential checkpoints, lap timing and results panel.
+- Two moving AI rivals with lap tracking and finish-position calculation.
+- Bike selection is saved locally between garage and circuit.
+- GL Compatibility renderer and landscape orientation for Android.
+
+## Android APK
+
+A GitHub Actions workflow is configured to export a **debug APK**:
+
+1. Open the repository's Actions tab.
+2. Select **Android APK**.
+3. Choose **Run workflow** (or use the APK artifact produced by a matching push).
+4. Download the artifact named \`SuperbikeLegends-Android-debug\`.
+
+The workflow is an export pipeline, not proof of device compatibility. Install and test the APK on a physical Android device before treating the build as verified. A release-signed Play Store APK/AAB is not configured yet.
 
 ## Open in Godot
-1. Install Godot 4.x.
-2. Import this repository folder by selecting `project.godot`.
+
+1. Install Godot 4.4.1.
+2. Import this repository folder by selecting \`project.godot\`.
 3. Press F5 to run the project.
 
-## Performance direction
-The project starts with the GL Compatibility renderer as a broad mobile baseline. Visual quality will be improved with optimized meshes, PBR materials, baked lighting where appropriate, and scalable effects after device profiling.
+## Current limitations
 
-## Planned stages
-1. Foundation and garage.
-2. Production garage art and bike assets.
-3. Bike configuration and detailed collection.
-4. Rideable bike physics, touch controls and camera modes.
-5. Tracks, race events and progression.
-6. Android optimization, export and device testing.
+- Bike models and track scenery are procedural blockout assets, not final Blender-quality production assets.
+- Riding uses arcade-style scripted movement, not a full motorcycle rigid-body simulation.
+- AI rivals follow scripted oval paths; they do not yet make tactical decisions or collide realistically.
+- Bike variants currently differ in handling parameters and paint, not unique licensed manufacturer models.
+- Engine audio, advanced customization, unlock progression, additional tracks, and release signing remain future work.
+- Performance and touch layout still require testing on the target Android device.
 
-## License and branding
-Use original fictional motorcycle designs unless appropriate permissions are obtained for real manufacturer names, logos, or proprietary 3D models.
+## Performance and branding
+
+The project uses Godot's GL Compatibility renderer as a mobile-oriented baseline. More advanced effects should be enabled only after profiling on the target device.
+
+Motorcycle designs are fictional originals. Real manufacturer names, logos, sounds, and proprietary 3D models require appropriate permissions.
