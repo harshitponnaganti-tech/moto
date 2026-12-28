@@ -31,6 +31,10 @@ var lap_label: Label
 var ai_racers: Array[Node3D] = []
 var ai_angles: Array[float] = [0.7, 2.8]
 var ai_speeds: Array[float] = [0.24, 0.205]
+var ai_laps: Array[int] = [0, 0]
+var ai_last_progress: Array[float] = [0.0, 0.0]
+var bike_top_speeds: Array[float] = [58.0, 55.0, 62.0]
+var bike_acceleration: Array[float] = [13.5, 15.0, 12.5]
 var selected_bike_index := 0
 var last_progress := 0.0
 var next_checkpoint := 1
@@ -47,6 +51,8 @@ func _ready() -> void:
 	_load_selected_bike()
 	_build_bike()
 	_build_ai_racers()
+	for i in range(ai_angles.size()):
+		ai_last_progress[i] = fposmod(-ai_angles[i], TAU)
 	_build_camera()
 	_build_hud()
 	previous_bike_position = bike.global_position
@@ -59,20 +65,22 @@ func _process(delta: float) -> void:
 	var right := right_held or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
 
 	# Arcade-simulation handling: progressive acceleration, engine drag and braking.
+	var bike_index := selected_bike_index % bike_top_speeds.size()
 	if throttle:
-		speed = move_toward(speed, 58.0, 13.5 * delta)
+		speed = move_toward(speed, bike_top_speeds[bike_index], bike_acceleration[bike_index] * delta)
 	elif braking:
-		speed = move_toward(speed, 0.0, 28.0 * delta)
+		speed = move_toward(speed, 0.0, 34.0 * delta)
 	else:
-		speed = move_toward(speed, 0.0, 1.8 * delta)
+		speed = move_toward(speed, 0.0, 2.4 * delta)
 
 	steering = float(right) - float(left)
 	var speed_ratio := clamp(speed / 24.0, 0.0, 1.0)
-	var steer_response := lerp(1.35, 0.72, speed_ratio)
+	var steer_response := lerp(0.9, 0.58, speed_ratio)
 	bike_heading -= steering * steer_response * delta
 	bike.rotation.y = bike_heading
-	var lean_target := -steering * deg_to_rad(30.0) * speed_ratio
-	bike.rotation.z = lerp_angle(bike.rotation.z, lean_target, delta * 4.8)
+	var lean_target := -steering * deg_to_rad(34.0) * speed_ratio
+	bike.rotation.z = lerp_angle(bike.rotation.z, lean_target, delta * 5.5)
+	bike.position.y = 0.1 + sin(suspension_phase) * 0.012 * speed_ratio
 
 	var travel_distance := speed * delta
 	bike.global_position += -bike.global_transform.basis.z * travel_distance
@@ -89,9 +97,10 @@ func _process(delta: float) -> void:
 	var rx := bike.global_position.x / TRACK_RADIUS_X
 	var rz := bike.global_position.z / TRACK_RADIUS_Z
 	var oval_distance := sqrt(rx * rx + rz * rz)
-	if oval_distance > 1.22:
-		bike.global_position = Vector3(bike.global_position.x * 0.985, bike.global_position.y, bike.global_position.z * 0.985)
-		speed = min(speed, 16.0)
+	if oval_distance > 1.13:
+		var corrected := Vector3(bike.global_position.x / oval_distance * 1.13, bike.global_position.y, bike.global_position.z / oval_distance * 1.13)
+		bike.global_position = bike.global_position.lerp(corrected, 0.16)
+		speed = min(speed, 12.0)
 
 	_update_ai_racers(delta)
 	_update_race(delta)
@@ -165,12 +174,18 @@ func _build_ai_racers() -> void:
 		ai_racers.append(racer)
 
 func _update_ai_racers(delta: float) -> void:
+	if race_state != "running":
+		return
 	for i in range(ai_racers.size()):
-		ai_angles[i] = fmod(ai_angles[i] + ai_speeds[i] * delta, TAU)
+		ai_angles[i] = fposmod(ai_angles[i] - ai_speeds[i] * delta, TAU)
 		var a: float = ai_angles[i]
+		var progress := fposmod(-a, TAU)
+		if progress < ai_last_progress[i] - PI:
+			ai_laps[i] += 1
+		ai_last_progress[i] = progress
 		var racer := ai_racers[i]
 		racer.position = Vector3(cos(a) * 48.0, 0.0, sin(a) * 28.5)
-		racer.rotation.y = PI - a
+		racer.rotation.y = -a
 
 func _track_progress(pos: Vector3) -> float:
 	var angle := atan2(pos.z / TRACK_RADIUS_Z, pos.x / TRACK_RADIUS_X)
@@ -215,7 +230,15 @@ func _show_results() -> void:
 	var content := results_panel.get_child(0) as VBoxContainer
 	(content.get_child(0) as Label).text = "RACE RESULTS"
 	(content.get_child(1) as Label).text = "YOU  •  %s   |   BEST LAP  %s" % [_format_time(race_time), _format_time(best_lap)]
-	(content.get_child(2) as Label).text = "FINISH  •  PLAYER\nRIVALS  •  AI 01 / AI 02"
+	var player_total := float(completed_laps) * TAU + player_progress
+	var position := 1
+	var rival_lines := ""
+	for i in range(ai_racers.size()):
+		var rival_progress := float(ai_laps[i]) * TAU + fposmod(-ai_angles[i], TAU)
+		if rival_progress > player_total:
+			position += 1
+		rival_lines += "AI %02d  •  %d LAPS\n" % [i + 1, ai_laps[i]]
+	(content.get_child(2) as Label).text = "FINISH POSITION  •  %d / 3\n%s" % [position, rival_lines]
 	var again := content.get_child(3) as Button
 	again.pressed.connect(func(): get_tree().reload_current_scene())
 
