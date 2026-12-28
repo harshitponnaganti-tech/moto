@@ -469,6 +469,26 @@ func _build_bike() -> void:
 	# Rear suspension spring and compact tail details.
 	_add_bike_cylinder(Vector3(0, 0.92, 0.45), 0.075, 0.62, _mat(Color(0.92, 0.52, 0.08), 0.65, 0.28), Vector3(PI / 2.0, 0, 0))
 	_add_bike_box(Vector3(0, 1.1, 1.28), Vector3(0.28, 0.06, 0.16), dark)
+	_load_external_race_bike()
+
+
+func _load_external_race_bike() -> void:
+	var model_path := "res://assets/bikes/export/sport_motorcycle_lod2.glb"
+	if not ResourceLoader.exists(model_path):
+		return
+	var packed := load(model_path) as PackedScene
+	if packed == null:
+		push_warning("External race bike GLB could not be loaded; using procedural fallback.")
+		return
+	for child in bike.get_children():
+		if child is MeshInstance3D:
+			child.visible = false
+	var model := packed.instantiate() as Node3D
+	if model == null:
+		return
+	model.name = "ImportedSportMotorcycle"
+	model.scale = Vector3.ONE
+	bike.add_child(model)
 
 func _build_camera() -> void:
 	camera = Camera3D.new()
