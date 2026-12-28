@@ -175,7 +175,27 @@ func _build_ai_racers() -> void:
 			wheel.position = Vector3(0, 0.42, z)
 			wheel.material_override = _mat(Color(0.015, 0.018, 0.022), 0.1, 0.8)
 			racer.add_child(wheel)
+		# Use the same detailed imported sportbike for rivals instead of blockout boxes.
+		_load_external_ai_bike(racer)
 		ai_racers.append(racer)
+
+func _load_external_ai_bike(target: Node3D) -> void:
+	var model_path := "res://assets/bikes/export/sport_motorcycle_lod2.glb"
+	if not ResourceLoader.exists(model_path):
+		return
+	var packed := load(model_path) as PackedScene
+	if packed == null:
+		push_warning("External AI bike GLB could not be loaded; using procedural fallback.")
+		return
+	var model := packed.instantiate() as Node3D
+	if model == null:
+		return
+	for child in target.get_children():
+		if child is MeshInstance3D:
+			child.visible = false
+	model.name = "ImportedRivalMotorcycle"
+	model.scale = Vector3.ONE
+	target.add_child(model)
 
 func _update_ai_racers(delta: float) -> void:
 	if race_state != "running":
