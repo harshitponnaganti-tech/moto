@@ -63,7 +63,9 @@ jobs:
 
       - name: Install project Android build template
         timeout-minutes: 5
-        run: godot --headless --editor --path . --install-android-build-template --quit
+        run: |
+          godot --headless --editor --path . --install-android-build-template
+          test -f android/build/build.gradle || (echo "Android build template was not installed into android/build" && exit 1)
 
       - name: Export debug APK
         run: |
