@@ -14,6 +14,10 @@ var left_held := false
 var right_held := false
 var speed_label: Label
 var status_label: Label
+var front_wheel: MeshInstance3D
+var rear_wheel: MeshInstance3D
+var camera_mode := 0
+var bike_heading := 0.0
 
 func _ready() -> void:
 	_build_environment()
@@ -27,22 +31,64 @@ func _process(delta: float) -> void:
 	var braking := brake_held or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
 	var left := left_held or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
 	var right := right_held or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+
+	# Arcade-simulation handling: progressive acceleration, engine drag and braking.
 	if throttle:
-		speed = move_toward(speed, 48.0, 19.0 * delta)
+		speed = move_toward(speed, 58.0, 13.5 * delta)
 	elif braking:
-		speed = move_toward(speed, 0.0, 34.0 * delta)
+		speed = move_toward(speed, 0.0, 28.0 * delta)
 	else:
-		speed = move_toward(speed, 0.0, 3.5 * delta)
+		speed = move_toward(speed, 0.0, 1.8 * delta)
+
 	steering = float(right) - float(left)
-	var steer_factor := clamp(speed / 12.0, 0.18, 1.0)
-	bike.rotate_y(-steering * 1.05 * steer_factor * delta)
-	bike.global_position += -bike.global_transform.basis.z * speed * delta
-	bike.rotation.z = lerp(bike.rotation.z, -steering * 0.12 * steer_factor, delta * 4.0)
-	var target := bike.global_position + bike.global_transform.basis.z * 8.5 + Vector3.UP * 4.2
-	camera.global_position = camera.global_position.lerp(target, delta * 3.5)
-	camera.look_at(bike.global_position + Vector3.UP * 1.0, Vector3.UP)
+	var speed_ratio := clamp(speed / 24.0, 0.0, 1.0)
+	var steer_response := lerp(1.35, 0.72, speed_ratio)
+	bike_heading -= steering * steer_response * delta
+	bike.rotation.y = bike_heading
+	var lean_target := -steering * deg_to_rad(30.0) * speed_ratio
+	bike.rotation.z = lerp_angle(bike.rotation.z, lean_target, delta * 4.8)
+
+	var travel_distance := speed * delta
+	bike.global_position += -bike.global_transform.basis.z * travel_distance
+	if is_instance_valid(front_wheel):
+		front_wheel.rotate_object_local(Vector3.RIGHT, travel_distance / 0.43)
+	if is_instance_valid(rear_wheel):
+		rear_wheel.rotate_object_local(Vector3.RIGHT, travel_distance / 0.43)
+
+	# Keep the rider on the circuit's paved oval; steering remains responsive.
+	var rx := bike.global_position.x / TRACK_RADIUS_X
+	var rz := bike.global_position.z / TRACK_RADIUS_Z
+	var oval_distance := sqrt(rx * rx + rz * rz)
+	if oval_distance > 1.22:
+		bike.global_position = Vector3(bike.global_position.x * 0.985, bike.global_position.y, bike.global_position.z * 0.985)
+		speed = min(speed, 16.0)
+
+	_update_camera(delta)
 	speed_label.text = "%03d  KM/H" % int(speed * 3.6)
 	status_label.text = "PRACTICE CIRCUIT  •  %s" % ("BRAKING" if braking else "ACCELERATING" if throttle else "COASTING")
+
+func _update_camera(delta: float) -> void:
+	var target: Vector3
+	if camera_mode == 1:
+		target = bike.to_global(Vector3(0, 1.55, -0.28))
+		camera.global_position = camera.global_position.lerp(target, delta * 7.0)
+		camera.fov = lerp(camera.fov, 78.0, delta * 3.0)
+		camera.look_at(bike.to_global(Vector3(0, 1.25, -18.0)), Vector3.UP)
+	else:
+		target = bike.global_position + bike.global_transform.basis.z * 8.5 + Vector3.UP * 4.2
+		camera.global_position = camera.global_position.lerp(target, delta * 3.5)
+		camera.fov = lerp(camera.fov, 72.0 + clamp(speed / 58.0, 0.0, 1.0) * 7.0, delta * 2.0)
+		camera.look_at(bike.global_position + Vector3.UP * 1.0, Vector3.UP)
+
+func _reset_bike() -> void:
+	bike.global_position = Vector3(0, 0.1, -TRACK_RADIUS_Z)
+	bike_heading = 0.0
+	bike.rotation = Vector3.ZERO
+	speed = 0.0
+
+func _toggle_camera() -> void:
+	camera_mode = 1 - camera_mode
+	status_label.text = "CAMERA  •  %s" % ("FIRST PERSON" if camera_mode == 1 else "CHASE")
 
 func _build_environment() -> void:
 	var env_node := WorldEnvironment.new()
@@ -132,6 +178,10 @@ func _build_bike() -> void:
 		wm.height = 0.2
 		wheel.mesh = wm
 		wheel.rotation.z = PI / 2.0
+		if z < 0.0:
+			front_wheel = wheel
+		else:
+			rear_wheel = wheel
 		wheel.position = Vector3(0, 0.48, z)
 		wheel.material_override = dark
 		bike.add_child(wheel)
@@ -184,6 +234,22 @@ func _build_hud() -> void:
 	_add_hold_button(root, "RIGHT", Vector2(150, -112), "right")
 	_add_hold_button(root, "BRAKE", Vector2(-280, -112), "brake")
 	_add_hold_button(root, "THROTTLE", Vector2(-145, -112), "throttle")
+	var camera_button := Button.new()
+	camera_button.text = "CAMERA"
+	camera_button.position = Vector2(-140, 22)
+	camera_button.anchor_left = 1.0
+	camera_button.anchor_right = 1.0
+	camera_button.custom_minimum_size = Vector2(118, 52)
+	camera_button.pressed.connect(_toggle_camera)
+	root.add_child(camera_button)
+	var reset_button := Button.new()
+	reset_button.text = "RESET"
+	reset_button.position = Vector2(-270, 22)
+	reset_button.anchor_left = 1.0
+	reset_button.anchor_right = 1.0
+	reset_button.custom_minimum_size = Vector2(112, 52)
+	reset_button.pressed.connect(_reset_bike)
+	root.add_child(reset_button)
 
 func _add_hold_button(parent: Control, caption: String, offset: Vector2, action: String) -> void:
 	var b := Button.new()
