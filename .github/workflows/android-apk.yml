@@ -2,6 +2,15 @@ name: Android APK (ShipThis)
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "**.gd"
+      - "**.tscn"
+      - "**.tres"
+      - "project.godot"
+      - "export_presets.cfg"
+      - ".github/workflows/android-apk.yml"
   push:
     branches: [ main ]
     paths:
@@ -50,6 +59,15 @@ jobs:
             git commit -m "Configure SUPERBIKE LEGENDS on ShipThis"
             git push
           fi
+
+      - name: Download licensed CC0 mobile bike model
+        run: |
+          mkdir -p assets/bikes/export
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://tevy.dev/models/sport-motorcycle/v1/lod2.glb" \
+            -o assets/bikes/export/sport_motorcycle_lod2.glb
+          test -s assets/bikes/export/sport_motorcycle_lod2.glb
+          echo "Downloaded CC0 1.0 sport motorcycle LOD2 asset."
 
       - name: Build Android APK on ShipThis
         env:
