@@ -74,11 +74,11 @@ func _process(delta: float) -> void:
 		speed = move_toward(speed, 0.0, 2.4 * delta)
 
 	steering = float(right) - float(left)
-	var speed_ratio := clamp(speed / 24.0, 0.0, 1.0)
-	var steer_response := lerp(0.9, 0.58, speed_ratio)
+	var speed_ratio: float = clamp(speed / 24.0, 0.0, 1.0)
+	var steer_response: float = lerp(0.9, 0.58, speed_ratio)
 	bike_heading -= steering * steer_response * delta
 	bike.rotation.y = bike_heading
-	var lean_target := -steering * deg_to_rad(34.0) * speed_ratio
+	var lean_target: float = -steering * deg_to_rad(34.0) * speed_ratio
 	bike.rotation.z = lerp_angle(bike.rotation.z, lean_target, delta * 5.5)
 	bike.position.y = 0.1 + sin(suspension_phase) * 0.012 * speed_ratio
 
@@ -610,3 +610,15 @@ func _add_bike_sphere(pos: Vector3, scale_value: Vector3, material: Material) ->
 	instance.material_override = material
 	bike.add_child(instance)
 	return instance
+
+func _add_bike_cylinder(pos: Vector3, radius: float, height: float, material: Material, rotation_value: Vector3 = Vector3.ZERO) -> void:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.position = pos
+	instance.rotation = rotation_value
+	instance.material_override = material
+	bike.add_child(instance)
