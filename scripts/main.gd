@@ -265,7 +265,7 @@ func _build_ui() -> void:
 	row.add_child(_button("NEXT BIKE", _next_bike))
 	var actions := HBoxContainer.new()
 	vb.add_child(actions)
-	actions.add_child(_button("PRACTICE  (COMING NEXT)", _practice_notice))
+	actions.add_child(_button("ENTER CIRCUIT", _practice_notice))
 	actions.add_child(_button("MAIN MENU", _show_menu))
 
 	menu_panel = PanelContainer.new()
