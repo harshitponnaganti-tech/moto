@@ -37,10 +37,13 @@ var next_checkpoint := 1
 var checkpoint_label: Label
 var results_panel: PanelContainer
 var player_progress := 0.0
+var steering_visual: Node3D
+var suspension_phase := 0.0
 
 func _ready() -> void:
 	_build_environment()
 	_build_track()
+	_build_trackside()
 	_load_selected_bike()
 	_build_bike()
 	_build_ai_racers()
@@ -77,6 +80,10 @@ func _process(delta: float) -> void:
 		front_wheel.rotate_object_local(Vector3.RIGHT, travel_distance / 0.43)
 	if is_instance_valid(rear_wheel):
 		rear_wheel.rotate_object_local(Vector3.RIGHT, travel_distance / 0.43)
+	if is_instance_valid(steering_visual):
+		steering_visual.rotation.y = lerp(steering_visual.rotation.y, -steering * 0.28, delta * 8.0)
+		suspension_phase += delta * (5.0 + speed * 0.12)
+		steering_visual.position.y = 0.0 + sin(suspension_phase) * 0.018 * clamp(speed / 20.0, 0.0, 1.0)
 
 	# Keep the rider on the circuit's paved oval; steering remains responsive.
 	var rx := bike.global_position.x / TRACK_RADIUS_X
@@ -293,6 +300,87 @@ func _build_track() -> void:
 		marker.material_override = marker_mat
 		add_child(marker)
 
+
+func _add_steering_box(pos: Vector3, size: Vector3, material: Material) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.position = pos
+	instance.material_override = material
+	steering_visual.add_child(instance)
+
+func _build_trackside() -> void:
+	var barrier_mat := _mat(Color(0.78, 0.82, 0.86), 0.25, 0.58)
+	var dark_mat := _mat(Color(0.035, 0.05, 0.075), 0.35, 0.5)
+	var accent_mat := _mat(Color(0.92, 0.22, 0.045), 0.2, 0.48)
+	var grandstand_mat := _mat(Color(0.12, 0.16, 0.22), 0.18, 0.72)
+	# Outer safety barriers and regularly spaced supports.
+	for i in range(48):
+		var angle := TAU * float(i) / 48.0
+		var point := Vector3(cos(angle) * 65.0, 0.0, sin(angle) * 45.0)
+		var barrier := MeshInstance3D.new()
+		var barrier_mesh := BoxMesh.new()
+		barrier_mesh.size = Vector3(4.8, 0.62, 0.32)
+		barrier.mesh = barrier_mesh
+		barrier.position = point + Vector3.UP * 0.3
+		barrier.rotation.y = atan2(-sin(angle) * 45.0, -cos(angle) * 65.0)
+		barrier.material_override = barrier_mat
+		add_child(barrier)
+		if i % 2 == 0:
+			var stripe := MeshInstance3D.new()
+			var stripe_mesh := BoxMesh.new()
+			stripe_mesh.size = Vector3(1.0, 0.64, 0.035)
+			stripe.mesh = stripe_mesh
+			stripe.position = point + Vector3(0, 0.31, -0.18)
+			stripe.rotation.y = barrier.rotation.y
+			stripe.material_override = accent_mat
+			add_child(stripe)
+	# Paddock-side grandstands, built from shared materials and simple tiers.
+	for side in [-1.0, 1.0]:
+		var base := Vector3(side * 77.0, 0.0, 0.0)
+		var base_mesh := BoxMesh.new()
+		base_mesh.size = Vector3(12.0, 1.0, 22.0)
+		var base_instance := MeshInstance3D.new()
+		base_instance.mesh = base_mesh
+		base_instance.position = base + Vector3.UP * 0.5
+		base_instance.material_override = dark_mat
+		add_child(base_instance)
+		for tier in range(4):
+			var seat_mesh := BoxMesh.new()
+			seat_mesh.size = Vector3(11.0, 0.32, 19.0 - float(tier) * 2.0)
+			var seat := MeshInstance3D.new()
+			seat.mesh = seat_mesh
+			seat.position = base + Vector3(-side * float(tier) * 0.8, 1.15 + float(tier) * 0.62, 0)
+			seat.material_override = grandstand_mat
+			add_child(seat)
+		var roof := MeshInstance3D.new()
+		var roof_mesh := BoxMesh.new()
+		roof_mesh.size = Vector3(14.0, 0.28, 24.0)
+		roof.mesh = roof_mesh
+		roof.position = base + Vector3(0, 4.2, 0)
+		roof.material_override = dark_mat
+		add_child(roof)
+	# Tall circuit lights around the far side of the oval.
+	for i in range(8):
+		var x := -48.0 + float(i) * 13.7
+		var pole := MeshInstance3D.new()
+		var pole_mesh := CylinderMesh.new()
+		pole_mesh.top_radius = 0.11
+		pole_mesh.bottom_radius = 0.16
+		pole_mesh.height = 8.0
+		pole.mesh = pole_mesh
+		pole.position = Vector3(x, 4.0, -53.0)
+		pole.material_override = barrier_mat
+		add_child(pole)
+		var lamp := MeshInstance3D.new()
+		var lamp_mesh := BoxMesh.new()
+		lamp_mesh.size = Vector3(1.5, 0.16, 0.38)
+		lamp.mesh = lamp_mesh
+		lamp.position = Vector3(x, 8.0, -53.0)
+		lamp.material_override = _mat(Color(0.72, 0.86, 1.0), 0.1, 0.2)
+		add_child(lamp)
+
 func _build_bike() -> void:
 	bike = Node3D.new()
 	bike.position = Vector3(TRACK_RADIUS_X, 0.1, 0)
@@ -335,6 +423,29 @@ func _build_bike() -> void:
 		_add_bike_box(Vector3(side * 0.35, 1.04, -0.36), Vector3(0.08, 0.22, 0.62), dark)
 	var lamp := _add_bike_sphere(Vector3(0, 1.23, -1.02), Vector3(0.18, 0.1, 0.07), _mat(Color(0.82, 0.92, 1.0), 0.1, 0.15))
 	lamp.name = "Headlamp"
+	# Layered race fairings, aerodynamic winglets and cockpit details.
+	for side in [-1.0, 1.0]:
+		_add_bike_sphere(Vector3(side * 0.31, 1.12, -0.58), Vector3(0.16, 0.27, 0.46), paint)
+		_add_bike_box(Vector3(side * 0.43, 1.0, -0.72), Vector3(0.16, 0.055, 0.42), dark)
+		_add_bike_box(Vector3(side * 0.29, 1.28, -0.95), Vector3(0.12, 0.06, 0.34), metal)
+		_add_bike_box(Vector3(side * 0.2, 0.7, 0.62), Vector3(0.12, 0.12, 0.56), metal)
+		_add_bike_cylinder(Vector3(side * 0.34, 0.9, 0.58), 0.09, 0.68, metal, Vector3(PI / 2.0, 0, 0))
+	# Visible brake rotors and calipers on both wheel sides.
+	for z in [-1.12, 1.12]:
+		for side in [-1.0, 1.0]:
+			_add_bike_cylinder(Vector3(side * 0.115, 0.48, z), 0.285, 0.025, metal, Vector3(0, 0, PI / 2.0))
+			_add_bike_box(Vector3(side * 0.16, 0.56, z - 0.08), Vector3(0.09, 0.16, 0.18), _mat(Color(0.72, 0.12, 0.035), 0.35, 0.32))
+	# Separate cockpit assembly gives the front end visible steering movement.
+	steering_visual = Node3D.new()
+	steering_visual.position = Vector3(0, 1.62, -0.92)
+	bike.add_child(steering_visual)
+	_add_steering_box(Vector3(0, 0.0, 0), Vector3(0.72, 0.055, 0.07), metal)
+	for side in [-1.0, 1.0]:
+		_add_steering_box(Vector3(side * 0.39, -0.015, 0), Vector3(0.2, 0.07, 0.09), dark)
+		_add_steering_box(Vector3(side * 0.46, 0.11, 0.04), Vector3(0.08, 0.16, 0.08), metal)
+	# Rear suspension spring and compact tail details.
+	_add_bike_cylinder(Vector3(0, 0.92, 0.45), 0.075, 0.62, _mat(Color(0.92, 0.52, 0.08), 0.65, 0.28), Vector3(PI / 2.0, 0, 0))
+	_add_bike_box(Vector3(0, 1.1, 1.28), Vector3(0.28, 0.06, 0.16), dark)
 
 func _build_camera() -> void:
 	camera = Camera3D.new()
