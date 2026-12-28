@@ -1,5 +1,7 @@
 extends Node3D
 
+const RenderProfile = preload("res://scripts/rendering_profile.gd")
+
 const BIKE_NAMES := ["APEX R", "VORTEX 1000", "PHANTOM RR"]
 const BIKE_STATS := [
 	{"power": "215 HP", "class": "HYPERSPORT"},
@@ -26,12 +28,12 @@ func _ready() -> void:
 func _build_world() -> void:
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.012, 0.02, 0.038)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.34, 0.39, 0.5)
-	env.ambient_light_energy = 0.65
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	RenderProfile.configure_environment(
+		env,
+		false,
+		Color(0.035, 0.055, 0.09),
+		Color(0.012, 0.02, 0.038)
+	)
 	world_env.environment = env
 	add_child(world_env)
 
@@ -70,11 +72,12 @@ func _add_light(pos: Vector3, energy: float, tint: Color, range_value: float) ->
 	add_child(light)
 
 func _material(color: Color, metallic := 0.25, roughness := 0.38) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.metallic = metallic
-	mat.roughness = roughness
-	return mat
+	return RenderProfile.create_pbr_material(
+		color,
+		metallic,
+		roughness,
+		0.28 if metallic >= 0.65 else 0.0
+	)
 
 func _make_box(pos: Vector3, size: Vector3, color: Color, metallic := 0.0, roughness := 0.5) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
