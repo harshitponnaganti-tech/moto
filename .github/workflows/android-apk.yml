@@ -47,6 +47,9 @@ jobs:
           unzip -q /tmp/godot_templates.tpz -d /tmp/godot_templates
           cp -r /tmp/godot_templates/templates/* "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
 
+      - name: Install Godot Android build template
+        run: godot --headless --editor --path . --install-android-build-template
+
       - name: Configure Godot Android paths
         run: |
           mkdir -p "$HOME/.config/godot"
