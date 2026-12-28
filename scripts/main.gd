@@ -306,6 +306,7 @@ func _show_garage() -> void:
 	menu_panel.visible = false
 	garage_panel.visible = true
 	status_label.text = "GARAGE  •  SELECT YOUR MACHINE"
+	_save_selected_bike()
 	_update_bike_labels()
 
 func _update_bike_labels() -> void:
@@ -319,11 +320,18 @@ func _update_bike_labels() -> void:
 
 func _next_bike() -> void:
 	selected_bike = (selected_bike + 1) % BIKE_NAMES.size()
+	_save_selected_bike()
 	_update_bike_labels()
 
 func _previous_bike() -> void:
 	selected_bike = (selected_bike - 1 + BIKE_NAMES.size()) % BIKE_NAMES.size()
+	_save_selected_bike()
 	_update_bike_labels()
+
+func _save_selected_bike() -> void:
+	var config := ConfigFile.new()
+	config.set_value("garage", "selected_bike", selected_bike)
+	config.save("user://superbike.cfg")
 
 func _practice_notice() -> void:
 	get_tree().change_scene_to_file("res://scenes/practice_track.tscn")
