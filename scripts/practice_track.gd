@@ -32,6 +32,11 @@ var ai_racers: Array[Node3D] = []
 var ai_angles: Array[float] = [0.7, 2.8]
 var ai_speeds: Array[float] = [0.24, 0.205]
 var selected_bike_index := 0
+var last_progress := 0.0
+var next_checkpoint := 1
+var checkpoint_label: Label
+var results_panel: PanelContainer
+var player_progress := 0.0
 
 func _ready() -> void:
 	_build_environment()
@@ -42,6 +47,7 @@ func _ready() -> void:
 	_build_camera()
 	_build_hud()
 	previous_bike_position = bike.global_position
+	last_progress = _track_progress(bike.global_position)
 
 func _process(delta: float) -> void:
 	var throttle := throttle_held or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
@@ -101,12 +107,14 @@ func _update_camera(delta: float) -> void:
 		camera.look_at(bike.global_position + Vector3.UP * 1.0, Vector3.UP)
 
 func _reset_bike() -> void:
-	bike.global_position = Vector3(0, 0.1, -TRACK_RADIUS_Z)
+	bike.global_position = Vector3(TRACK_RADIUS_X, 0.1, 0)
 	bike_heading = 0.0
 	bike.rotation = Vector3.ZERO
 	speed = 0.0
 	gate_armed = false
 	previous_bike_position = bike.global_position
+	last_progress = _track_progress(bike.global_position)
+	next_checkpoint = 1
 
 
 func _load_selected_bike() -> void:
@@ -157,6 +165,10 @@ func _update_ai_racers(delta: float) -> void:
 		racer.position = Vector3(cos(a) * 48.0, 0.0, sin(a) * 28.5)
 		racer.rotation.y = PI - a
 
+func _track_progress(pos: Vector3) -> float:
+	var angle := atan2(pos.z / TRACK_RADIUS_Z, pos.x / TRACK_RADIUS_X)
+	return fposmod(-angle, TAU)
+
 func _update_race(delta: float) -> void:
 	if race_state == "countdown":
 		countdown -= delta
@@ -166,26 +178,40 @@ func _update_race(delta: float) -> void:
 			race_label.text = "GO!"
 			race_time = 0.0
 			lap_time = 0.0
-			gate_armed = false
 	elif race_state == "running":
 		race_time += delta
 		lap_time += delta
-		if abs(bike.global_position.z + TRACK_RADIUS_Z) > 10.0:
-			gate_armed = true
-		if gate_armed and previous_bike_position.z < -TRACK_RADIUS_Z and bike.global_position.z >= -TRACK_RADIUS_Z and abs(bike.global_position.x) < 7.0:
-			completed_laps += 1
-			if best_lap <= 0.0 or lap_time < best_lap:
-				best_lap = lap_time
-			lap_time = 0.0
-			gate_armed = false
-			if completed_laps >= 3:
-				race_state = "finished"
-				race_label.text = "RACE COMPLETE"
-			else:
-				race_label.text = "LAP %d COMPLETE" % completed_laps
-		lap_label.text = "LAP  %d / 3     TIME  %s     BEST  %s" % [completed_laps + 1, _format_time(lap_time), _format_time(best_lap)]
+		player_progress = _track_progress(bike.global_position)
+		var checkpoint_progress := float(next_checkpoint) * PI / 2.0
+		if player_progress + 0.08 >= checkpoint_progress and last_progress < checkpoint_progress:
+			checkpoint_label.text = "CHECKPOINT %d / 4" % next_checkpoint
+			next_checkpoint += 1
+			if next_checkpoint > 4:
+				next_checkpoint = 1
+				completed_laps += 1
+				if best_lap <= 0.0 or lap_time < best_lap:
+					best_lap = lap_time
+				lap_time = 0.0
+				if completed_laps >= 3:
+					race_state = "finished"
+					race_label.text = "RACE COMPLETE"
+					_show_results()
+				else:
+					race_label.text = "LAP %d COMPLETE" % completed_laps
+		last_progress = player_progress
+		lap_label.text = "LAP  %d / 3     TIME  %s     BEST  %s" % [min(completed_laps + 1, 3), _format_time(lap_time), _format_time(best_lap)]
 	elif race_state == "finished":
 		lap_label.text = "FINAL TIME  %s     BEST LAP  %s" % [_format_time(race_time), _format_time(best_lap)]
+
+func _show_results() -> void:
+	results_panel.visible = true
+	var content := results_panel.get_child(0) as VBoxContainer
+	(content.get_child(0) as Label).text = "RACE RESULTS"
+	(content.get_child(1) as Label).text = "YOU  •  %s   |   BEST LAP  %s" % [_format_time(race_time), _format_time(best_lap)]
+	(content.get_child(2) as Label).text = "FINISH  •  PLAYER\nRIVALS  •  AI 01 / AI 02"
+	var again := content.get_child(3) as Button
+	again.pressed.connect(func(): get_tree().reload_current_scene())
+
 
 func _format_time(value: float) -> String:
 	if value <= 0.0:
@@ -269,7 +295,7 @@ func _build_track() -> void:
 
 func _build_bike() -> void:
 	bike = Node3D.new()
-	bike.position = Vector3(0, 0.1, -TRACK_RADIUS_Z)
+	bike.position = Vector3(TRACK_RADIUS_X, 0.1, 0)
 	add_child(bike)
 	var bike_colors := [Color(0.78, 0.035, 0.025), Color(0.05, 0.28, 0.72), Color(0.78, 0.72, 0.12)]
 	var paint := _mat(bike_colors[selected_bike_index % bike_colors.size()], 0.72, 0.22)
@@ -353,6 +379,34 @@ func _build_hud() -> void:
 	lap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lap_label.add_theme_font_size_override("font_size", 15)
 	root.add_child(lap_label)
+	checkpoint_label = Label.new()
+	checkpoint_label.position = Vector2(0, 88)
+	checkpoint_label.anchor_left = 0.5
+	checkpoint_label.anchor_right = 0.5
+	checkpoint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	checkpoint_label.add_theme_font_size_override("font_size", 13)
+	root.add_child(checkpoint_label)
+	results_panel = PanelContainer.new()
+	results_panel.set_anchors_preset(Control.PRESET_CENTER)
+	results_panel.position = Vector2(-220, -150)
+	results_panel.size = Vector2(440, 300)
+	results_panel.visible = false
+	root.add_child(results_panel)
+	var results_content := VBoxContainer.new()
+	results_content.add_theme_constant_override("separation", 16)
+	results_panel.add_child(results_content)
+	var results_title := Label.new()
+	results_title.text = "RACE RESULTS"
+	results_title.add_theme_font_size_override("font_size", 28)
+	results_content.add_child(results_title)
+	var results_summary := Label.new()
+	results_content.add_child(results_summary)
+	var results_standings := Label.new()
+	results_content.add_child(results_standings)
+	var race_again := Button.new()
+	race_again.text = "RACE AGAIN"
+	results_content.add_child(race_again)
+	race_again.pressed.connect(func(): get_tree().reload_current_scene())
 	_add_hold_button(root, "LEFT", Vector2(22, -112), "left")
 	_add_hold_button(root, "RIGHT", Vector2(150, -112), "right")
 	_add_hold_button(root, "BRAKE", Vector2(-280, -112), "brake")
