@@ -28,11 +28,17 @@ var gate_armed := false
 var previous_bike_position := Vector3.ZERO
 var race_label: Label
 var lap_label: Label
+var ai_racers: Array[Node3D] = []
+var ai_angles: Array[float] = [0.7, 2.8]
+var ai_speeds: Array[float] = [0.24, 0.205]
+var selected_bike_index := 0
 
 func _ready() -> void:
 	_build_environment()
 	_build_track()
+	_load_selected_bike()
 	_build_bike()
+	_build_ai_racers()
 	_build_camera()
 	_build_hud()
 	previous_bike_position = bike.global_position
@@ -74,6 +80,7 @@ func _process(delta: float) -> void:
 		bike.global_position = Vector3(bike.global_position.x * 0.985, bike.global_position.y, bike.global_position.z * 0.985)
 		speed = min(speed, 16.0)
 
+	_update_ai_racers(delta)
 	_update_race(delta)
 	previous_bike_position = bike.global_position
 	_update_camera(delta)
@@ -100,6 +107,55 @@ func _reset_bike() -> void:
 	speed = 0.0
 	gate_armed = false
 	previous_bike_position = bike.global_position
+
+
+func _load_selected_bike() -> void:
+	var config := ConfigFile.new()
+	if config.load("user://superbike.cfg") == OK:
+		selected_bike_index = int(config.get_value("garage", "selected_bike", 0))
+
+func _build_ai_racers() -> void:
+	var colors := [Color(0.05, 0.32, 0.9), Color(0.9, 0.62, 0.04)]
+	for i in range(2):
+		var racer := Node3D.new()
+		add_child(racer)
+		var body := MeshInstance3D.new()
+		var body_mesh := BoxMesh.new()
+		body_mesh.size = Vector3(0.72, 0.55, 1.55)
+		body.mesh = body_mesh
+		body.position.y = 0.95
+		var paint := _mat(colors[i], 0.72, 0.22)
+		body.material_override = paint
+		racer.add_child(body)
+		var tank := MeshInstance3D.new()
+		var tank_mesh := SphereMesh.new()
+		tank_mesh.radius = 0.42
+		tank_mesh.height = 0.7
+		tank.mesh = tank_mesh
+		tank.position = Vector3(0, 1.3, -0.1)
+		tank.scale = Vector3(0.8, 0.8, 1.2)
+		tank.material_override = paint
+		racer.add_child(tank)
+		for z in [-0.85, 0.85]:
+			var wheel := MeshInstance3D.new()
+			var wheel_mesh := CylinderMesh.new()
+			wheel_mesh.top_radius = 0.36
+			wheel_mesh.bottom_radius = 0.36
+			wheel_mesh.height = 0.18
+			wheel.mesh = wheel_mesh
+			wheel.rotation.z = PI / 2.0
+			wheel.position = Vector3(0, 0.42, z)
+			wheel.material_override = _mat(Color(0.015, 0.018, 0.022), 0.1, 0.8)
+			racer.add_child(wheel)
+		ai_racers.append(racer)
+
+func _update_ai_racers(delta: float) -> void:
+	for i in range(ai_racers.size()):
+		ai_angles[i] = fmod(ai_angles[i] + ai_speeds[i] * delta, TAU)
+		var a: float = ai_angles[i]
+		var racer := ai_racers[i]
+		racer.position = Vector3(cos(a) * 48.0, 0.0, sin(a) * 28.5)
+		racer.rotation.y = PI - a
 
 func _update_race(delta: float) -> void:
 	if race_state == "countdown":
@@ -215,7 +271,8 @@ func _build_bike() -> void:
 	bike = Node3D.new()
 	bike.position = Vector3(0, 0.1, -TRACK_RADIUS_Z)
 	add_child(bike)
-	var paint := _mat(Color(0.78, 0.035, 0.025), 0.72, 0.22)
+	var bike_colors := [Color(0.78, 0.035, 0.025), Color(0.05, 0.28, 0.72), Color(0.78, 0.72, 0.12)]
+	var paint := _mat(bike_colors[selected_bike_index % bike_colors.size()], 0.72, 0.22)
 	var dark := _mat(Color(0.018, 0.022, 0.03), 0.25, 0.42)
 	var metal := _mat(Color(0.52, 0.58, 0.65), 0.9, 0.2)
 	_add_bike_box(Vector3(0, 0.92, 0), Vector3(0.28, 0.25, 1.65), metal)
