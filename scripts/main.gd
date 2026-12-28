@@ -168,6 +168,27 @@ func _create_bike() -> void:
 	# Front fork tubes.
 	for side in [-1.0, 1.0]:
 		_add_bike_cylinder(Vector3(side * 0.18, 0.92, -1.22), 0.045, 0.95, metal, Vector3(PI / 2, 0, 0))
+	_load_external_bike_model(bike_root)
+
+
+func _load_external_bike_model(target: Node3D) -> void:
+	var model_path := "res://assets/bikes/export/sport_motorcycle_lod2.glb"
+	if not ResourceLoader.exists(model_path):
+		return
+	var packed := load(model_path) as PackedScene
+	if packed == null:
+		push_warning("External bike GLB could not be loaded; using procedural fallback.")
+		return
+	for child in target.get_children():
+		if child is MeshInstance3D:
+			child.visible = false
+	var model := packed.instantiate() as Node3D
+	if model == null:
+		return
+	model.name = "ImportedSportMotorcycle"
+	# Source asset is authored at real-world scale; orient its forward axis toward the garage camera.
+	model.scale = Vector3.ONE
+	target.add_child(model)
 
 func _add_bike_sphere(pos: Vector3, scale_value: Vector3, mat: Material) -> void:
 	var mesh := SphereMesh.new()
