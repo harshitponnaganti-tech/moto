@@ -57,6 +57,7 @@ func _build_world() -> void:
 		var strip := _make_box(Vector3(0, 5.7, z), Vector3(15.5, 0.08, 0.08), Color(0.1, 0.42, 0.85), 0.25, 0.3)
 		add_child(strip)
 
+	_build_garage_details()
 	_create_bike()
 
 func _add_light(pos: Vector3, energy: float, tint: Color, range_value: float) -> void:
@@ -123,25 +124,86 @@ func _create_bike() -> void:
 	bike_root = Node3D.new()
 	bike_root.position = Vector3(0, 0.22, 0)
 	add_child(bike_root)
-	var paint := _material(BIKE_COLORS[selected_bike], 0.72, 0.23)
-	var dark := _material(Color(0.025, 0.03, 0.04), 0.35, 0.32)
-	var metal := _material(Color(0.42, 0.48, 0.55), 0.88, 0.2)
+	var paint := _material(BIKE_COLORS[selected_bike], 0.78, 0.2)
+	var dark := _material(Color(0.018, 0.023, 0.032), 0.28, 0.3)
+	var carbon := _material(Color(0.045, 0.052, 0.065), 0.48, 0.26)
+	var metal := _material(Color(0.48, 0.54, 0.62), 0.92, 0.19)
+	var glass := _material(Color(0.08, 0.24, 0.34, 0.72), 0.35, 0.12)
+	var light_mat := _material(Color(0.72, 0.88, 1.0), 0.15, 0.12)
 
-	_make_wheel(bike_root, Vector3(0, 0.5, -1.25))
-	_make_wheel(bike_root, Vector3(0, 0.5, 1.25))
-	_add_bike_box(Vector3(0, 0.98, -0.25), Vector3(0.48, 0.42, 1.45), paint)
-	_add_bike_box(Vector3(0, 1.12, 0.62), Vector3(0.62, 0.36, 0.8), paint)
-	_add_bike_box(Vector3(0, 1.28, -0.78), Vector3(0.54, 0.34, 0.58), paint)
-	_add_bike_box(Vector3(0, 1.42, 0.08), Vector3(0.42, 0.2, 0.72), dark)
-	_add_bike_box(Vector3(0, 1.48, -1.0), Vector3(0.32, 0.1, 0.22), Color(1.0, 0.88, 0.62), 0.2, 0.15)
-	_add_bike_box(Vector3(0, 0.85, 0.18), Vector3(0.72, 0.32, 0.58), metal)
-	_add_bike_box(Vector3(0, 1.68, -0.2), Vector3(0.08, 0.08, 1.3), metal)
-	_add_bike_box(Vector3(0, 1.58, -0.82), Vector3(0.75, 0.08, 0.08), dark)
-	_add_bike_box(Vector3(0, 1.56, 0.8), Vector3(0.65, 0.1, 0.3), dark)
-	# Twin exhausts and side details.
+	# Wheels, hubs and brake hardware.
+	_make_wheel(bike_root, Vector3(0, 0.5, -1.32))
+	_make_wheel(bike_root, Vector3(0, 0.5, 1.32))
+	for z in [-1.32, 1.32]:
+		_add_bike_cylinder(Vector3(0.105, 0.5, z), 0.29, 0.035, metal, Vector3(0, 0, PI / 2))
+		_add_bike_cylinder(Vector3(-0.105, 0.5, z), 0.29, 0.035, metal, Vector3(0, 0, PI / 2))
+	# Main chassis, engine and swingarm.
+	_add_bike_box(Vector3(0, 0.92, 0.05), Vector3(0.24, 0.24, 1.75), metal)
+	_add_bike_box(Vector3(0, 0.82, 0.1), Vector3(0.72, 0.46, 0.72), metal)
+	_add_bike_box(Vector3(0, 0.72, 0.65), Vector3(0.14, 0.18, 1.0), carbon)
+	# Sculpted fairing silhouette with layered side panels.
+	_add_bike_sphere(Vector3(0, 1.16, -0.42), Vector3(0.46, 0.42, 0.88), paint)
+	_add_bike_sphere(Vector3(0, 1.3, 0.48), Vector3(0.34, 0.31, 0.62), paint)
+	_add_bike_sphere(Vector3(0, 1.36, -1.02), Vector3(0.34, 0.3, 0.48), paint)
 	for side in [-1.0, 1.0]:
-		_add_bike_box(Vector3(side * 0.28, 0.78, 0.85), Vector3(0.12, 0.13, 0.85), metal)
-		_add_bike_box(Vector3(side * 0.29, 1.0, -0.1), Vector3(0.08, 0.42, 0.85), dark)
+		_add_bike_sphere(Vector3(side * 0.37, 1.03, -0.42), Vector3(0.17, 0.32, 0.72), paint)
+		_add_bike_box(Vector3(side * 0.405, 0.94, -0.25), Vector3(0.035, 0.12, 0.52), carbon)
+		_add_bike_box(Vector3(side * 0.31, 0.82, 0.28), Vector3(0.12, 0.14, 0.65), metal)
+		_add_bike_box(Vector3(side * 0.27, 1.0, 0.84), Vector3(0.11, 0.13, 0.76), metal)
+		_add_bike_box(Vector3(side * 0.38, 1.38, -1.1), Vector3(0.16, 0.07, 0.34), light_mat)
+	# Tank, seat, tail and windscreen.
+	_add_bike_sphere(Vector3(0, 1.55, 0.12), Vector3(0.36, 0.28, 0.54), paint)
+	_add_bike_box(Vector3(0, 1.57, 0.72), Vector3(0.48, 0.13, 0.48), dark)
+	_add_bike_sphere(Vector3(0, 1.48, 1.04), Vector3(0.25, 0.2, 0.36), paint)
+	_add_bike_sphere(Vector3(0, 1.58, -1.23), Vector3(0.23, 0.25, 0.28), glass)
+	_add_bike_box(Vector3(0, 1.75, -0.1), Vector3(0.08, 0.08, 1.0), metal)
+	_add_bike_box(Vector3(0, 1.67, -0.83), Vector3(0.72, 0.07, 0.08), dark)
+	# Headlight, tail lamp, mirrors and exhaust cans.
+	_add_bike_sphere(Vector3(0, 1.28, -1.39), Vector3(0.2, 0.11, 0.08), light_mat)
+	_add_bike_box(Vector3(0, 1.48, 1.37), Vector3(0.22, 0.07, 0.08), Color(0.9, 0.04, 0.025), 0.1, 0.15)
+	for side in [-1.0, 1.0]:
+		_add_bike_box(Vector3(side * 0.43, 1.72, -0.75), Vector3(0.06, 0.05, 0.58), metal)
+		_add_bike_sphere(Vector3(side * 0.48, 1.75, -1.0), Vector3(0.13, 0.07, 0.18), dark)
+		_add_bike_cylinder(Vector3(side * 0.31, 0.88, 0.75), 0.095, 0.62, metal, Vector3(PI / 2, 0, 0))
+	# Front fork tubes.
+	for side in [-1.0, 1.0]:
+		_add_bike_cylinder(Vector3(side * 0.18, 0.92, -1.22), 0.045, 0.95, metal, Vector3(PI / 2, 0, 0))
+
+func _add_bike_sphere(pos: Vector3, scale_value: Vector3, mat: Material) -> void:
+	var mesh := SphereMesh.new()
+	mesh.radial_segments = 20
+	mesh.rings = 12
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = pos
+	part.scale = scale_value
+	part.material_override = mat
+	bike_root.add_child(part)
+
+func _add_bike_cylinder(pos: Vector3, radius: float, height: float, mat: Material, rot: Vector3) -> void:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = pos
+	part.rotation = rot
+	part.material_override = mat
+	bike_root.add_child(part)
+
+func _build_garage_details() -> void:
+	# Repeated architectural ribs and ceiling light panels.
+	for x in [-6.5, -3.3, 3.3, 6.5]:
+		var pillar := _make_box(Vector3(x, 2.65, -4.4), Vector3(0.22, 5.3, 0.28), Color(0.035, 0.048, 0.07), 0.55, 0.3)
+		add_child(pillar)
+	for x in [-4.8, 0.0, 4.8]:
+		var ceiling_light := _make_box(Vector3(x, 5.15, -0.8), Vector3(1.25, 0.055, 3.4), Color(0.48, 0.68, 0.92), 0.1, 0.18)
+		add_child(ceiling_light)
+	var back_wall := _make_box(Vector3(0, 2.3, -7.6), Vector3(15.5, 4.6, 0.3), Color(0.018, 0.027, 0.045), 0.35, 0.38)
+	add_child(back_wall)
+	var accent := _make_box(Vector3(0, 3.55, -7.39), Vector3(9.0, 0.035, 0.035), Color(0.08, 0.42, 0.95), 0.25, 0.22)
+	add_child(accent)
 
 func _add_bike_box(pos: Vector3, size: Vector3, mat_or_color, metallic := 0.3, roughness := 0.3) -> void:
 	var mesh := BoxMesh.new()
