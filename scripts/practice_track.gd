@@ -1,5 +1,7 @@
 extends Node3D
 
+const RenderProfile = preload("res://scripts/rendering_profile.gd")
+
 const TRACK_RADIUS_X := 54.0
 const TRACK_RADIUS_Z := 34.0
 const SEGMENTS := 120
@@ -257,35 +259,34 @@ func _toggle_camera() -> void:
 func _build_environment() -> void:
 	var env_node := WorldEnvironment.new()
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.48, 0.62, 0.74)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.72, 0.78, 0.86)
-	env.ambient_light_energy = 0.8
+	RenderProfile.configure_environment(
+		env,
+		true,
+		Color(0.16, 0.31, 0.52),
+		Color(0.68, 0.76, 0.84)
+	)
 	env_node.environment = env
 	add_child(env_node)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -28, 0)
-	sun.light_energy = 1.25
+	sun.light_energy = 1.15
 	sun.shadow_enabled = true
+	sun.shadow_bias = 0.035
+	sun.shadow_normal_bias = 1.0
+	sun.directional_shadow_max_distance = 110.0
 	add_child(sun)
 	var ground := MeshInstance3D.new()
 	var ground_mesh := PlaneMesh.new()
 	ground_mesh.size = Vector2(190, 150)
 	ground.mesh = ground_mesh
 	ground.position.y = -0.35
-	var grass := StandardMaterial3D.new()
-	grass.albedo_color = Color(0.12, 0.22, 0.15)
-	grass.roughness = 1.0
+	var grass := RenderProfile.create_pbr_material(Color(0.12, 0.22, 0.15), 0.0, 1.0)
 	ground.material_override = grass
 	add_child(ground)
 
 func _build_track() -> void:
-	var road_mat := StandardMaterial3D.new()
-	road_mat.albedo_color = Color(0.075, 0.085, 0.10)
-	road_mat.roughness = 0.92
-	var line_mat := StandardMaterial3D.new()
-	line_mat.albedo_color = Color(0.88, 0.88, 0.82)
+	var road_mat := RenderProfile.create_pbr_material(Color(0.075, 0.085, 0.10), 0.0, 0.92)
+	var line_mat := RenderProfile.create_pbr_material(Color(0.88, 0.88, 0.82), 0.0, 0.78)
 	for i in range(SEGMENTS):
 		var angle := TAU * float(i) / float(SEGMENTS)
 		var next_angle := TAU * float(i + 1) / float(SEGMENTS)
@@ -584,11 +585,12 @@ func _set_control(action: String, pressed: bool) -> void:
 		"throttle": throttle_held = pressed
 
 func _mat(color: Color, metallic: float, roughness: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.metallic = metallic
-	m.roughness = roughness
-	return m
+	return RenderProfile.create_pbr_material(
+		color,
+		metallic,
+		roughness,
+		0.28 if metallic >= 0.65 else 0.0
+	)
 
 func _add_bike_box(pos: Vector3, size: Vector3, material: Material) -> void:
 	var mesh := BoxMesh.new()
