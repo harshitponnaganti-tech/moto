@@ -15,6 +15,7 @@ on:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -61,7 +62,8 @@ jobs:
         run: godot --headless --editor --path . --quit
 
       - name: Install project Android build template
-        run: godot --headless --path . --install-android-build-template
+        timeout-minutes: 5
+        run: godot --headless --editor --path . --install-android-build-template --quit
 
       - name: Export debug APK
         run: |
