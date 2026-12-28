@@ -18,6 +18,16 @@ var front_wheel: MeshInstance3D
 var rear_wheel: MeshInstance3D
 var camera_mode := 0
 var bike_heading := 0.0
+var race_state := "countdown"
+var countdown := 3.0
+var race_time := 0.0
+var lap_time := 0.0
+var best_lap := 0.0
+var completed_laps := 0
+var gate_armed := false
+var previous_bike_position := Vector3.ZERO
+var race_label: Label
+var lap_label: Label
 
 func _ready() -> void:
 	_build_environment()
@@ -25,6 +35,7 @@ func _ready() -> void:
 	_build_bike()
 	_build_camera()
 	_build_hud()
+	previous_bike_position = bike.global_position
 
 func _process(delta: float) -> void:
 	var throttle := throttle_held or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
@@ -63,9 +74,11 @@ func _process(delta: float) -> void:
 		bike.global_position = Vector3(bike.global_position.x * 0.985, bike.global_position.y, bike.global_position.z * 0.985)
 		speed = min(speed, 16.0)
 
+	_update_race(delta)
+	previous_bike_position = bike.global_position
 	_update_camera(delta)
 	speed_label.text = "%03d  KM/H" % int(speed * 3.6)
-	status_label.text = "PRACTICE CIRCUIT  •  %s" % ("BRAKING" if braking else "ACCELERATING" if throttle else "COASTING")
+	status_label.text = "RACE CIRCUIT  •  %s" % ("BRAKING" if braking else "ACCELERATING" if throttle else "COASTING")
 
 func _update_camera(delta: float) -> void:
 	var target: Vector3
@@ -85,6 +98,45 @@ func _reset_bike() -> void:
 	bike_heading = 0.0
 	bike.rotation = Vector3.ZERO
 	speed = 0.0
+	gate_armed = false
+	previous_bike_position = bike.global_position
+
+func _update_race(delta: float) -> void:
+	if race_state == "countdown":
+		countdown -= delta
+		race_label.text = "RACE STARTS IN  %d" % int(ceil(max(countdown, 0.0)))
+		if countdown <= 0.0:
+			race_state = "running"
+			race_label.text = "GO!"
+			race_time = 0.0
+			lap_time = 0.0
+			gate_armed = false
+	elif race_state == "running":
+		race_time += delta
+		lap_time += delta
+		if abs(bike.global_position.z + TRACK_RADIUS_Z) > 10.0:
+			gate_armed = true
+		if gate_armed and previous_bike_position.z < -TRACK_RADIUS_Z and bike.global_position.z >= -TRACK_RADIUS_Z and abs(bike.global_position.x) < 7.0:
+			completed_laps += 1
+			if best_lap <= 0.0 or lap_time < best_lap:
+				best_lap = lap_time
+			lap_time = 0.0
+			gate_armed = false
+			if completed_laps >= 3:
+				race_state = "finished"
+				race_label.text = "RACE COMPLETE"
+			else:
+				race_label.text = "LAP %d COMPLETE" % completed_laps
+		lap_label.text = "LAP  %d / 3     TIME  %s     BEST  %s" % [completed_laps + 1, _format_time(lap_time), _format_time(best_lap)]
+	elif race_state == "finished":
+		lap_label.text = "FINAL TIME  %s     BEST LAP  %s" % [_format_time(race_time), _format_time(best_lap)]
+
+func _format_time(value: float) -> String:
+	if value <= 0.0:
+		return "--:--.---"
+	var minutes := int(value / 60.0)
+	var seconds := fmod(value, 60.0)
+	return "%02d:%06.3f" % [minutes, seconds]
 
 func _toggle_camera() -> void:
 	camera_mode = 1 - camera_mode
@@ -230,6 +282,20 @@ func _build_hud() -> void:
 	status_label.position = Vector2(22, 132)
 	status_label.add_theme_font_size_override("font_size", 14)
 	root.add_child(status_label)
+	race_label = Label.new()
+	race_label.position = Vector2(0, 24)
+	race_label.anchor_left = 0.5
+	race_label.anchor_right = 0.5
+	race_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	race_label.add_theme_font_size_override("font_size", 26)
+	root.add_child(race_label)
+	lap_label = Label.new()
+	lap_label.position = Vector2(0, 62)
+	lap_label.anchor_left = 0.5
+	lap_label.anchor_right = 0.5
+	lap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lap_label.add_theme_font_size_override("font_size", 15)
+	root.add_child(lap_label)
 	_add_hold_button(root, "LEFT", Vector2(22, -112), "left")
 	_add_hold_button(root, "RIGHT", Vector2(150, -112), "right")
 	_add_hold_button(root, "BRAKE", Vector2(-280, -112), "brake")
