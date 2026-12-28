@@ -326,7 +326,7 @@ func _previous_bike() -> void:
 	_update_bike_labels()
 
 func _practice_notice() -> void:
-	status_label.text = "PRACTICE MODE IS PLANNED FOR STAGE 04"
+	get_tree().change_scene_to_file("res://scenes/practice_track.tscn")
 
 func _exit_game() -> void:
 	get_tree().quit()
