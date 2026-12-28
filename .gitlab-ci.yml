@@ -1,0 +1,28 @@
+# Separate cloud build path for SUPERBIKE LEGENDS.
+# Import this GitHub repository into GitLab and enable a GitLab.com shared runner
+# to use this pipeline. No local Godot or Android Studio installation is needed.
+
+image: barichello/godot-ci:4.4.1
+
+stages:
+  - android
+
+variables:
+  GIT_DEPTH: "1"
+
+android_debug_apk:
+  stage: android
+  timeout: 30m
+  script:
+    - godot --version
+    - mkdir -p build
+    - godot --headless --editor --path . --quit
+    - godot --headless --path . --export-debug "Android" build/SuperbikeLegends-debug.apk
+    - test -s build/SuperbikeLegends-debug.apk
+    - ls -lh build/SuperbikeLegends-debug.apk
+  artifacts:
+    name: "SUPERBIKE-LEGENDS-Android-debug"
+    paths:
+      - build/SuperbikeLegends-debug.apk
+    expire_in: 7 days
+    when: on_success
